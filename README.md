@@ -6,7 +6,7 @@ Explore the city, visit Café Rose and hunt the Goblin King in Taman Mawar. The 
 
 ## First hunt
 
-1. Choose Nadive or Ren, enter a character name and select **Mulai Bermain**.
+1. Choose Nadive or Ren, enter a character name and select **Main Online • Tamu** for co-op or **Main Solo** for offline play.
 2. Tap **Taman Mawar** or press **J** to travel to the park.
 3. Move with WASD or the joystick. Within five metres, tap **Serang** or press **J** to strike the nearest goblin.
 4. Step out of range to recover. Defeated goblins return after 30 seconds.
@@ -15,7 +15,9 @@ Explore the city, visit Café Rose and hunt the Goblin King in Taman Mawar. The 
 
 Solo play requires no account. City saves stay on your device. Solo hunt XP resets on reload.
 
-Online play is experimental. The GitHub Pages return URL is configured. During this alpha, only project team members can receive email sign-in links through [Supabase’s built-in sender](https://supabase.com/docs/guides/auth/auth-smtp). Other players can choose solo play without an email address. Signed-in players share their character name, avatar preset and position with other participants in the same world. Hunts share enemy health and save hunt XP separately from city XP. Traffic, missions and NPC conversations run locally.
+Choose **Main Online • Tamu** to join without email. On your own device, **Lanjut Online • Tamu** reuses your saved guest session. Clearing site data or losing the session can permanently disconnect you from that character. Choose **Tamu sementara** on a shared device to keep the online session in the current tab only. The city save is still shared by the browser profile. For two players, use separate devices or one normal tab and one temporary guest tab.
+
+Online play is experimental. The GitHub Pages return URL is configured. During this alpha, only project team members can receive email sign-in links through [Supabase’s built-in sender](https://supabase.com/docs/guides/auth/auth-smtp). The guest button is open to everyone. Signed-in players share their character name, avatar preset and position with other participants in the same world. Hunts share enemy health and save hunt XP separately from city XP. Traffic, missions and NPC conversations run locally.
 
 ## Running locally
 
