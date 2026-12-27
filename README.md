@@ -15,7 +15,7 @@ Explore the city, visit Café Rose and hunt the Goblin King in Taman Mawar. The 
 
 Solo play requires no account. City saves stay on your device. Solo hunt XP resets on reload.
 
-Online play is experimental. Email link delivery and the return URL still need verification. Signed-in players share their character name, avatar preset and position with other participants in the same world. Hunts share enemy health and save hunt XP separately from city XP. Traffic, missions and NPC conversations run locally.
+Online play is experimental. The GitHub Pages return URL is configured. During this alpha, only project team members can receive email sign-in links through [Supabase’s built-in sender](https://supabase.com/docs/guides/auth/auth-smtp). Other players can choose solo play without an email address. Signed-in players share their character name, avatar preset and position with other participants in the same world. Hunts share enemy health and save hunt XP separately from city XP. Traffic, missions and NPC conversations run locally.
 
 ## Running locally
 
