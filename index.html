@@ -289,6 +289,10 @@ select.textInput option{color:#222}
 #hunt{position:absolute;left:10px;top:calc(218px + env(safe-area-inset-top,0px));background:#171225eb;border:1px solid #d7ac64;border-radius:16px;padding:10px;color:#ffdc95;font-size:14px}
 #raidStats{display:block;font-size:10px;margin-top:4px;color:#b7f7df}
 #questChip{top:290px}
+#guestPlay{width:100%;padding:14px;font-size:16px;margin:4px 0;background:linear-gradient(115deg,#9cf8dd,#51c6b6);color:#102930}
+#guestPlay:disabled{opacity:.6}
+#teamLogin{margin:10px 0;color:#dfcda6;font-size:12px;cursor:pointer}
+#startBtn{margin-top:8px}
 #mailForm:not([hidden]){display:flex;gap:7px;margin:10px 0}
 #labMail{min-width:0;margin:0;flex:1}#mailGo{white-space:nowrap}
 @media(max-width:700px),(max-height:590px){#hunt{top:185px;padding:7px;font-size:12px}}
@@ -512,8 +516,11 @@ select.textInput option{color:#222}
     </div>
     <label class="nameLabel" for="startName">Nama Karaktermu</label>
     <input class="textInput" id="startName" placeholder="Tulis nama bebas, mis. Azzura" maxlength="18" autocomplete="off" aria-label="Nama karaktermu">
-    <form id="mailForm"><input class="textInput" id="labMail" type="email" placeholder="Email untuk main online" required><button class="goldBtn" id="mailGo">Kirim link</button></form>
-<div class="fine" id="onlineMsg" role="status">Solo • XP kota tersimpan di perangkat. XP berburu online tersimpan di akun.</div>
+    <button id="guestPlay" class="goldBtn" disabled>Main Online • Tamu</button>
+<div id="guestInfo" class="fine">Nama dan posisi terlihat oleh pemain lain. Progres berburu tamu tersimpan selama sesi tetap tersedia di browser ini.</div>
+<label style="display:block;font-size:12px;margin:8px 0;color:#dce7f0"><input type="checkbox" id="tempGuest"> Tamu sementara • hanya di tab ini</label>
+<details id="teamLogin"><summary>Akun tim • Email</summary><form id="mailForm"><input class="textInput" id="labMail" type="email" placeholder="Email anggota tim" required><button class="goldBtn" id="mailGo">Kirim link</button></form></details>
+<div class="fine" id="onlineMsg" role="status">Solo • XP kota tersimpan di perangkat.</div>
 <button id="leaveLab" hidden>Keluar</button>
 <button class="goldBtn" id="startBtn">Memuat Kota…</button>
     <div class="fine">Joystick untuk bergerak &amp; menyetir • dekati mobil untuk naik • tombol Misi untuk kerjaan kota<br>
@@ -3415,6 +3422,9 @@ function downloadGame(){
   clone.querySelector('#labMail').removeAttribute('value');
   clone.querySelector('#onlineMsg').textContent='Solo';
   clone.querySelector('#mailForm').hidden=false;
+  clone.querySelector('#guestPlay').hidden=false;clone.querySelector('#tempGuest').disabled=false;
+  clone.querySelector('#teamLogin').hidden=false;
+  clone.querySelector('#teamLogin').open=false;
   clone.querySelector('#leaveLab').hidden=true;
   var feed=clone.querySelector("#chatFeed");if(feed)feed.innerHTML="";
   var mini=clone.querySelector("#miniChat");if(mini)mini.innerHTML="";
@@ -3689,9 +3699,10 @@ function wireUI(){
   $("presetNadive").classList.toggle("sel",S.preset!=="ren");
   $("presetRen").classList.toggle("sel",S.preset==="ren");
   $("startName").value=S.name;
-  $("startBtn").textContent=S.started?"Lanjut Bermain":"Mulai Bermain";
+  $("startBtn").textContent="Main Solo"; $("guestPlay").disabled=false;raid.menu();
 }
 function startGame(){
+  if(gameStarted||raid.locked())return;
   ensureAudio();
   if(!setPlayerName($("startName").value,true)){
     toast("Nama tidak boleh kosong. Tulis nama karaktermu dulu ya.");
@@ -3734,17 +3745,60 @@ const raid=(()=>{
   if(!res.ok)throw Error(String(res.status));
   return res.status===204?{}:res.json();
  }
+ const guestKey='vl3d.guest.v1';
+ let joining=false,guest=false;
+ const guestStore=()=>$('tempGuest').checked?sessionStorage:localStorage;
+ $('tempGuest').onchange=menu;
+ function stored(){
+   try{return JSON.parse(guestStore().getItem(guestKey))}catch{return null}
+ }
+ function remember(){
+   if(!guest||!session)return;
+   try{guestStore().setItem(guestKey,JSON.stringify({access_token:session.access_token,refresh_token:session.refresh_token,until:session.until}))}
+   catch{toast('Sesi tamu tidak dapat disimpan di browser ini.')}
+ }
+ function menu(){
+   $('guestPlay').textContent=stored()?'Lanjut Online • Tamu':'Main Online • Tamu';
+   if(session&&!guest){
+    $('guestPlay').hidden=$('teamLogin').hidden=true;
+    $('startBtn').textContent='Main Online • Tim';
+   }
+ }
+ async function refresh(){
+   const renewed=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token});
+   session=renewed;session.until=Date.now()+session.expires_in*1000;remember();
+ }
+ $('guestPlay').onclick=async()=>{
+   if(joining||gameStarted)return;
+   if(!cleanName($('startName').value))return status('Tulis nama karakter terlebih dahulu.');
+   joining=true;guest=true;$('tempGuest').disabled=true;
+   $('guestPlay').disabled=$('startBtn').disabled=true;
+   status('Menghubungkan ke dunia online…');
+   try{
+    session=stored();
+    if(!session?.refresh_token){
+     session=await api('/auth/v1/signup',{data:{}});
+     if(!session.access_token)throw Error('signup');
+     session.until=Date.now()+session.expires_in*1000;remember();
+    }else if(Date.now()>=session.until-60000)await refresh();
+    mode='Masuk…';joining=false;startGame();
+   }catch(err){
+    if(['400','401','403'].includes(err.message)&&stored())try{guestStore().removeItem(guestKey)}catch{}
+    session=null;guest=false;joining=false;$('tempGuest').disabled=false;menu();
+    status(err.message==='429'?'Batas masuk tercapai. Coba lagi nanti.':'Gagal masuk ('+err.message+'). Coba lagi atau main solo.');
+   }finally{$('guestPlay').disabled=$('startBtn').disabled=false}
+ };
  async function login(){
   const hash=new URLSearchParams(location.hash.slice(1));
   if(!hash.has('access_token'))return;
   history.replaceState(null,'',location.pathname);
-  status('Memeriksa akun…');
+  joining=true;status('Memeriksa akun…');
   try{
    await api('/auth/v1/user',null,hash.get('access_token'));
    session=Object.fromEntries(hash);session.until=Date.now()+Number(session.expires_in)*1000;
    mode='Online';$('mailForm').hidden=true;$('leaveLab').hidden=false;
    status('Online • Nama dan posisi terlihat oleh pemain lain.');
-  }catch{status('Tautan kedaluwarsa. Minta tautan baru.')}
+  }catch{status('Tautan kedaluwarsa. Minta tautan baru.')}finally{joining=false;menu()}
  }
  $('mailForm').onsubmit=async e=>{
   e.preventDefault();$('mailGo').disabled=true;
@@ -3800,10 +3854,7 @@ const raid=(()=>{
  async function poll(p){
   busy=true;const attack=queued;queued=false;
   try{
-   if(Date.now()>session.until-60000){
-    session=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh_token});
-    session.until=Date.now()+session.expires_in*1000;
-   }
+   if(Date.now()>session.until-60000)await refresh();
    const state=await api('/rest/v1/rpc/vl3d_step',{n:S.name,s:S.preset==='ren'?'ren':'nadive',px:p.x,pz:p.z,angle_y:player.yaw%(2*Math.PI),attack},session.access_token);
    syncPeers(state.peers);mode='Online';
    state.mobs.forEach((m,i)=>monsters[i].hp=m.hp);
@@ -3811,7 +3862,7 @@ const raid=(()=>{
    next=performance.now()+420;
   }catch(e){
    mode='Terputus';syncPeers([]);next=performance.now()+5000;
-   if(e.message==='401')toast('Masuk kembali untuk lanjut online.');
+   if(e.message==='401'){session.until=0;toast('Memperbarui sesi…')}
   }finally{busy=false}
  }
  const pos=()=>player.group.position;
@@ -3856,7 +3907,7 @@ const raid=(()=>{
   const action=!hp?'Pulih…':near?'⚔ Serang  [J]':target&&distance(target)<12?'Dekati • '+Math.ceil(distance(target))+' m':'⚔ Taman Mawar';
   if(last!==title+action){last=title+action;$('raidStats').textContent=title;$('raidAction').textContent=action}
  }
- return {start,step,labels:()=>[...guests.values(),...monsters.filter(m=>{if(!m.hp)m.label.style.display='none';return m.hp})]};
+ return {start,step,menu,locked:()=>joining,labels:()=>[...guests.values(),...monsters.filter(m=>{if(!m.hp)m.label.style.display='none';return m.hp})]};
 })();
 
 function init(){
